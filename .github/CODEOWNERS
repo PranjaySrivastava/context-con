@@ -1,38 +1,38 @@
 # ==============================================================================
-# CODEOWNERS for yajas360/context-con
+# CODEOWNERS for yajas360/context-con (Trail: Shared-Memory Account Takeover Detector)
 # ==============================================================================
-# GitHub uses the LAST matching pattern in this file.
-# The fallback rule (*) is placed first so folder-specific rules below take
-# precedence and strictly require the assigned owner's approval before merge.
+# GitHub evaluates the LAST matching rule in this file.
+# The wildcard fallback (*) is at the top so each module below strictly requires
+# approval from its assigned Code Owner before any PR can be merged.
 #
-# Note: @PranjaySrivastava must have write (collaborator) access to this repo
-# for GitHub to enforce their CODEOWNERS review requirement.
+# Note: All listed Code Owners must have write (collaborator) access to the
+# repository for GitHub to enforce their review requirement.
 # ==============================================================================
 
-# Default fallback for root files and newly added shared folders
-*                       @yajas360 @PranjaySrivastava
+# Fallback for root files and any newly added shared files
+*                       @yajas360 @PranjaySrivastava @gopal45-dev
 
 # ------------------------------------------------------------------------------
-# @yajas360 — Repository config, CI/CD, backend, API, database, and infra
+# @gopal45-dev — Shared Memory, Correlator & Fraud Ring Engine
+# ------------------------------------------------------------------------------
+/memory/                @gopal45-dev
+/correlator/            @gopal45-dev
+/fraud_ring/            @gopal45-dev
+
+# ------------------------------------------------------------------------------
+# @PranjaySrivastava — Core Channel Detection Agents & Analyst Copilot
+# ------------------------------------------------------------------------------
+/agents/login/          @PranjaySrivastava
+/agents/device/         @PranjaySrivastava
+/agents/transaction/    @PranjaySrivastava
+/copilot/               @PranjaySrivastava
+
+# ------------------------------------------------------------------------------
+# @yajas360 — Support & Reset Agent, Step-Up Response, Playbooks & CI/CD
 # ------------------------------------------------------------------------------
 /.github/               @yajas360
-/backend/               @yajas360
-/server/                @yajas360
-/api/                   @yajas360
-/services/              @yajas360
-/database/              @yajas360
-/db/                    @yajas360
-/infra/                 @yajas360
-/scripts/               @yajas360
+/agents/support_reset/  @yajas360
+/agents/step_up/        @yajas360
+/playbooks/             @yajas360
+/simulator/             @yajas360
 README.md               @yajas360
-
-# ------------------------------------------------------------------------------
-# @PranjaySrivastava — Frontend, client apps, UI, and documentation
-# ------------------------------------------------------------------------------
-/frontend/              @PranjaySrivastava
-/client/                @PranjaySrivastava
-/web/                   @PranjaySrivastava
-/app/                   @PranjaySrivastava
-/ui/                    @PranjaySrivastava
-/mobile/                @PranjaySrivastava
-/docs/                  @PranjaySrivastava

@@ -1,10 +1,10 @@
 ## Summary
-<!-- Describe what this PR changes and which folder(s) it affects -->
+<!-- Describe what this PR changes and which module(s) it affects -->
 
-## Folder / Work Area
-- [ ] `backend/` / `api/` / `server/` / `infra/` (Owner: `@yajas360`)
-- [ ] `frontend/` / `client/` / `web/` / `docs/` (Owner: `@PranjaySrivastava`)
-- [ ] `.github/` / shared / other folder
+## Module / Code Owner
+- [ ] `memory/` / `correlator/` / `fraud_ring/` (Owner: `@gopal45-dev`)
+- [ ] `agents/login/` / `agents/device/` / `agents/transaction/` / `copilot/` (Owner: `@PranjaySrivastava`)
+- [ ] `agents/support_reset/` / `agents/step_up/` / `playbooks/` / `simulator/` / `.github/` (Owner: `@yajas360`)
 
 ## Checklist
 - [ ] Changes are committed on a feature/fix branch (no direct commits to `main`)

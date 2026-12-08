@@ -1,18 +1,16 @@
-# context-con
+# context-con — Trail: Shared-Memory Account Takeover Detector
 
-Multi-folder repository with automated CI/CD, error testing, PR-only merges to `main`, and folder-based Code Owners.
+Trail is a multi-agent account takeover detection system where channel agents write risk signals to a shared memory, a Correlator scores each account's cross-channel trail, a Fraud Ring detector clusters linked accounts, a Step-up agent selects explainable responses, and an Analyst Copilot supports case confirmation.
 
 ## Team & Code Owners
 
 Code ownership is enforced via [`.github/CODEOWNERS`](.github/CODEOWNERS):
 
-| Code Owner | Assigned Areas / Folders |
-| :--- | :--- |
-| `@yajas360` | `.github/`, `backend/`, `server/`, `api/`, `services/`, `database/`, `db/`, `infra/`, `scripts/`, `README.md` |
-| `@PranjaySrivastava` | `frontend/`, `client/`, `web/`, `app/`, `ui/`, `mobile/`, `docs/` |
-| `@yajas360` / `@PranjaySrivastava` | Root & any new unmatched folders (default fallback) |
-
-> Update `.github/CODEOWNERS` whenever you add new project folders so the right owner is automatically requested for review.
+| Team Member | GitHub | Assigned Folders | Responsibilities |
+| :--- | :--- | :--- | :--- |
+| Gopal | `@gopal45-dev` | `memory/`, `correlator/`, `fraud_ring/` | Dual-datapack shared memory (`raw_signals` + `confirmed_patterns`), cross-channel Correlator, graph community detection & label propagation |
+| Pranjay | `@PranjaySrivastava` | `agents/login/`, `agents/device/`, `agents/transaction/`, `copilot/` | Login, Device, and Transaction detection agents + Analyst Copilot & confirmation feedback |
+| Yajas | `@yajas360` | `agents/support_reset/`, `agents/step_up/`, `playbooks/`, `simulator/`, `.github/` | Support & Reset agent, Step-up decision agent, playbooks/rules, attack-trail simulator & CI/CD |
 
 ## Automated Workflows
 
@@ -27,17 +25,15 @@ Code ownership is enforced via [`.github/CODEOWNERS`](.github/CODEOWNERS):
 
 ## Branch Rules & PR Workflow
 
-1. **No direct commits to `main`**: Create a feature/fix branch (`git checkout -b feat/my-change`).
-2. **Push & open a Pull Request** targeting `main` (or your shared integration branch such as `dev`).
+1. **No direct commits to `main`**: Create a feature/fix branch (`git checkout -b feat/my-module`).
+2. **Push & open a Pull Request** targeting `main`.
 3. **Automated checks must pass**: Both `Automated Error Tester` and `CI Pipeline` must succeed.
-4. **Code Owner approval required**: The Code Owner(s) for the modified folders must approve the PR before merging, and new commits dismiss stale approvals.
+4. **Code Owner approval required**: The Code Owner assigned to the modified folder(s) must approve the PR before merging, and new commits dismiss stale approvals.
 
 ### One-Time GitHub Settings Activation
 
-Repository branch protection settings live on GitHub (not inside git files). Run the included script once as the repo owner with a GitHub Personal Access Token (`repo` / `Administration: Read & Write` scope):
+Run once as repo owner with a GitHub PAT (`repo` or fine-grained `Administration: Read & write` scope):
 
 ```powershell
 .\.github\scripts\setup-github-protection.ps1 -Token "<YOUR_GITHUB_PAT>"
 ```
-
-To also protect a shared integration branch (for example `dev`), pass `-Branches @("main", "dev")`.

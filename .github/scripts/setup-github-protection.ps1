@@ -2,7 +2,7 @@
 .SYNOPSIS
     Configures collaborator permissions and strict GitHub Branch Protection on yajas360/context-con.
 .DESCRIPTION
-    1. Invites @PranjaySrivastava as a collaborator with push access (required for CODEOWNERS enforcement).
+    1. Invites @PranjaySrivastava and @gopal45-dev as collaborators with push access (required for CODEOWNERS enforcement).
     2. Protects `main` (and any specified branches) so:
        - Direct commits/pushes to main are blocked
        - All changes must go through Pull Requests
@@ -25,6 +25,7 @@ param(
 $ErrorActionPreference = "Stop"
 $Owner = "yajas360"
 $Repo = "context-con"
+$Collaborators = @("PranjaySrivastava", "gopal45-dev")
 
 $Headers = @{
     Authorization          = "Bearer $Token"
@@ -32,15 +33,17 @@ $Headers = @{
     "X-GitHub-Api-Version" = "2022-11-28"
 }
 
-Write-Host "1. Ensuring @PranjaySrivastava has push access (required for CODEOWNERS)..."
+Write-Host "1. Ensuring collaborators have push access (required for CODEOWNERS)..."
 $collabBody = @{ permission = "push" } | ConvertTo-Json
-Invoke-RestMethod `
-    -Method Put `
-    -Uri "https://api.github.com/repos/$Owner/$Repo/collaborators/PranjaySrivastava" `
-    -Headers $Headers `
-    -ContentType "application/json" `
-    -Body $collabBody | Out-Null
-Write-Host "   Collaborator invitation/access ensured for @PranjaySrivastava."
+foreach ($user in $Collaborators) {
+    Invoke-RestMethod `
+        -Method Put `
+        -Uri "https://api.github.com/repos/$Owner/$Repo/collaborators/$user" `
+        -Headers $Headers `
+        -ContentType "application/json" `
+        -Body $collabBody | Out-Null
+    Write-Host "   Collaborator invitation/access ensured for @$user."
+}
 
 $protectionBody = @{
     required_status_checks           = @{
