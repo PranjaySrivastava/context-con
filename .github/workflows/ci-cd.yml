@@ -186,7 +186,7 @@ jobs:
     needs:
       - discover-projects
       - ci-gate
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-gate.result == 'success'
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.discover-projects.result == 'success' && needs.ci-gate.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
