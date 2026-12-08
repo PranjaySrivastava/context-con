@@ -1,0 +1,215 @@
+name: Automated Error Tester
+
+on:
+  pull_request:
+    branches:
+      - main
+      - dev
+      - develop
+      - staging
+  push:
+    branches:
+      - "**"
+  workflow_dispatch:
+
+concurrency:
+  group: error-tester-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  static-error-checks:
+    name: Static & Repo Error Checks
+    runs-on: ubuntu-latest
+    outputs:
+      node_dirs: ${{ steps.discover.outputs.node_dirs }}
+      has_node: ${{ steps.discover.outputs.has_node }}
+      python_dirs: ${{ steps.discover.outputs.python_dirs }}
+      has_python: ${{ steps.discover.outputs.has_python }}
+      java_dirs: ${{ steps.discover.outputs.java_dirs }}
+      has_java: ${{ steps.discover.outputs.has_java }}
+      go_dirs: ${{ steps.discover.outputs.go_dirs }}
+      has_go: ${{ steps.discover.outputs.has_go }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install YAML validator
+        run: python -m pip install --quiet pyyaml
+
+      - name: Run Automated Error Tester
+        run: python .github/scripts/error_tester.py
+
+      - name: Validate shell scripts syntax
+        run: |
+          sh_files=$(find . -type f -name "*.sh" -not -path "./.git/*" -not -path "*/node_modules/*")
+          if [ -n "$sh_files" ]; then
+            while IFS= read -r file; do
+              echo "Checking $file..."
+              bash -n "$file"
+            done <<< "$sh_files"
+          else
+            echo "No shell scripts found."
+          fi
+
+      - name: Discover subproject folders
+        id: discover
+        run: python .github/scripts/discover_projects.py
+
+  node-error-checks:
+    name: Node Error Tester (${{ matrix.dir }})
+    needs: static-error-checks
+    if: needs.static-error-checks.outputs.has_node == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJson(needs.static-error-checks.outputs.node_dirs) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - name: Run lint, typecheck, and tests if configured
+        run: |
+          node -e '
+            const fs = require("fs");
+            const { execSync } = require("child_process");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const scripts = pkg.scripts || {};
+            for (const name of ["lint", "typecheck", "type-check"]) {
+              if (scripts[name]) {
+                console.log("Running npm run " + name);
+                execSync("npm run " + name, { stdio: "inherit" });
+              }
+            }
+            if (scripts.test && !scripts.test.includes("no test specified")) {
+              console.log("Running npm test");
+              execSync("npm test -- --passWithNoTests || npm test", { stdio: "inherit" });
+            }
+          '
+
+  python-error-checks:
+    name: Python Error Tester (${{ matrix.dir }})
+    needs: static-error-checks
+    if: needs.static-error-checks.outputs.has_python == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJson(needs.static-error-checks.outputs.python_dirs) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies & test tools
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          if [ -f pyproject.toml ]; then pip install -e . || true; fi
+          pip install ruff pytest
+      - name: Run Ruff linter and Pytest
+        run: |
+          ruff check .
+          if find . -maxdepth 4 -type f \( -name "test_*.py" -o -name "*_test.py" \) | grep -q .; then
+            pytest
+          else
+            echo "No pytest files found in ${{ matrix.dir }}."
+          fi
+
+  java-error-checks:
+    name: Java Error Tester (${{ matrix.dir }})
+    needs: static-error-checks
+    if: needs.static-error-checks.outputs.has_java == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJson(needs.static-error-checks.outputs.java_dirs) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Compile & test Java project
+        run: |
+          if [ -f mvnw ]; then
+            chmod +x mvnw && ./mvnw test
+          elif [ -f pom.xml ]; then
+            mvn -B test
+          elif [ -f gradlew ]; then
+            chmod +x gradlew && ./gradlew test
+          elif [ -f build.gradle ] || [ -f build.gradle.kts ]; then
+            gradle test
+          fi
+
+  go-error-checks:
+    name: Go Error Tester (${{ matrix.dir }})
+    needs: static-error-checks
+    if: needs.static-error-checks.outputs.has_go == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJson(needs.static-error-checks.outputs.go_dirs) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: Run go vet and go test
+        run: |
+          go vet ./...
+          go test ./...
+
+  error-tester-gate:
+    name: Automated Error Tester
+    needs:
+      - static-error-checks
+      - node-error-checks
+      - python-error-checks
+      - java-error-checks
+      - go-error-checks
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all error-testing jobs succeeded
+        run: |
+          results=(
+            "${{ needs.static-error-checks.result }}"
+            "${{ needs.node-error-checks.result }}"
+            "${{ needs.python-error-checks.result }}"
+            "${{ needs.java-error-checks.result }}"
+            "${{ needs.go-error-checks.result }}"
+          )
+          for res in "${results[@]}"; do
+            if [ "$res" != "success" ] && [ "$res" != "skipped" ]; then
+              echo "One or more error-testing checks failed (status: $res)."
+              exit 1
+            fi
+          done
+          echo "All Automated Error Tester checks passed."

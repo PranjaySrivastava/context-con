@@ -1,0 +1,38 @@
+# ==============================================================================
+# CODEOWNERS for yajas360/context-con
+# ==============================================================================
+# GitHub uses the LAST matching pattern in this file.
+# The fallback rule (*) is placed first so folder-specific rules below take
+# precedence and strictly require the assigned owner's approval before merge.
+#
+# Note: @PranjaySrivastava must have write (collaborator) access to this repo
+# for GitHub to enforce their CODEOWNERS review requirement.
+# ==============================================================================
+
+# Default fallback for root files and newly added shared folders
+*                       @yajas360 @PranjaySrivastava
+
+# ------------------------------------------------------------------------------
+# @yajas360 — Repository config, CI/CD, backend, API, database, and infra
+# ------------------------------------------------------------------------------
+/.github/               @yajas360
+/backend/               @yajas360
+/server/                @yajas360
+/api/                   @yajas360
+/services/              @yajas360
+/database/              @yajas360
+/db/                    @yajas360
+/infra/                 @yajas360
+/scripts/               @yajas360
+README.md               @yajas360
+
+# ------------------------------------------------------------------------------
+# @PranjaySrivastava — Frontend, client apps, UI, and documentation
+# ------------------------------------------------------------------------------
+/frontend/              @PranjaySrivastava
+/client/                @PranjaySrivastava
+/web/                   @PranjaySrivastava
+/app/                   @PranjaySrivastava
+/ui/                    @PranjaySrivastava
+/mobile/                @PranjaySrivastava
+/docs/                  @PranjaySrivastava

@@ -1,0 +1,218 @@
+name: CI/CD Pipeline
+
+on:
+  pull_request:
+    branches:
+      - main
+      - dev
+      - develop
+      - staging
+  push:
+    branches:
+      - main
+      - dev
+      - develop
+      - staging
+  workflow_dispatch:
+
+concurrency:
+  group: cicd-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  discover-projects:
+    name: Discover Multi-Folder Projects
+    runs-on: ubuntu-latest
+    outputs:
+      node_dirs: ${{ steps.discover.outputs.node_dirs }}
+      has_node: ${{ steps.discover.outputs.has_node }}
+      python_dirs: ${{ steps.discover.outputs.python_dirs }}
+      has_python: ${{ steps.discover.outputs.has_python }}
+      java_dirs: ${{ steps.discover.outputs.java_dirs }}
+      has_java: ${{ steps.discover.outputs.has_java }}
+      go_dirs: ${{ steps.discover.outputs.go_dirs }}
+      has_go: ${{ steps.discover.outputs.has_go }}
+      docker_dirs: ${{ steps.discover.outputs.docker_dirs }}
+      has_docker: ${{ steps.discover.outputs.has_docker }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Scan folders for project manifests
+        id: discover
+        run: python .github/scripts/discover_projects.py
+
+  node-build:
+    name: CI Node Build (${{ matrix.dir }})
+    needs: discover-projects
+    if: needs.discover-projects.outputs.has_node == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJson(needs.discover-projects.outputs.node_dirs) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install & Build
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          node -e '
+            const fs = require("fs");
+            const { execSync } = require("child_process");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const scripts = pkg.scripts || {};
+            if (scripts.build) {
+              console.log("Running npm run build");
+              execSync("npm run build", { stdio: "inherit" });
+            } else {
+              console.log("No build script defined in " + process.cwd());
+            }
+          '
+
+  python-build:
+    name: CI Python Check (${{ matrix.dir }})
+    needs: discover-projects
+    if: needs.discover-projects.outputs.has_python == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJson(needs.discover-projects.outputs.python_dirs) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install & verify Python package
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          if [ -f pyproject.toml ]; then pip install -e . || true; fi
+          python -m compileall -q .
+
+  java-build:
+    name: CI Java Build (${{ matrix.dir }})
+    needs: discover-projects
+    if: needs.discover-projects.outputs.has_java == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJson(needs.discover-projects.outputs.java_dirs) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build Java project
+        run: |
+          if [ -f mvnw ]; then
+            chmod +x mvnw && ./mvnw -B package -DskipTests
+          elif [ -f pom.xml ]; then
+            mvn -B package -DskipTests
+          elif [ -f gradlew ]; then
+            chmod +x gradlew && ./gradlew assemble
+          elif [ -f build.gradle ] || [ -f build.gradle.kts ]; then
+            gradle assemble
+          fi
+
+  go-build:
+    name: CI Go Build (${{ matrix.dir }})
+    needs: discover-projects
+    if: needs.discover-projects.outputs.has_go == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJson(needs.discover-projects.outputs.go_dirs) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: Build Go project
+        run: go build ./...
+
+  ci-gate:
+    name: CI Pipeline
+    needs:
+      - discover-projects
+      - node-build
+      - python-build
+      - java-build
+      - go-build
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify CI builds succeeded
+        run: |
+          results=(
+            "${{ needs.discover-projects.result }}"
+            "${{ needs.node-build.result }}"
+            "${{ needs.python-build.result }}"
+            "${{ needs.java-build.result }}"
+            "${{ needs.go-build.result }}"
+          )
+          for res in "${results[@]}"; do
+            if [ "$res" != "success" ] && [ "$res" != "skipped" ]; then
+              echo "CI build failed (status: $res)."
+              exit 1
+            fi
+          done
+          echo "All CI Pipeline checks passed."
+
+  cd-package-and-deploy:
+    name: CD Pipeline
+    needs:
+      - discover-projects
+      - ci-gate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-gate.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify Docker builds (if Dockerfiles exist)
+        if: needs.discover-projects.outputs.has_docker == 'true'
+        run: |
+          for dir in $(echo '${{ needs.discover-projects.outputs.docker_dirs }}' | jq -r '.[]'); do
+            tag=$(echo "context-con-$dir" | tr '/.' '-' | tr '[:upper:]' '[:lower:]')
+            echo "Building Docker image $tag from $dir..."
+            docker build -t "$tag:${{ github.sha }}" "$dir"
+          done
+
+      - name: Package release artifact
+        run: |
+          mkdir -p release-dist
+          tar --exclude='.git' --exclude='release-dist' --exclude='node_modules' -czf release-dist/context-con-${{ github.sha }}.tar.gz .
+
+      - name: Upload release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: context-con-${{ github.sha }}
+          path: release-dist/context-con-${{ github.sha }}.tar.gz
+          retention-days: 14
+
+      - name: CD Summary
+        run: |
+          echo "CD Pipeline completed for main commit ${{ github.sha }}." >> $GITHUB_STEP_SUMMARY
+          echo "Add your cloud deploy step (e.g., Vercel, AWS, Docker registry) here once deployment targets are configured." >> $GITHUB_STEP_SUMMARY
