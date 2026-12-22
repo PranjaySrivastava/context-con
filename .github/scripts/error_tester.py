@@ -155,7 +155,7 @@ def check_syntax(file_path: Path, rel: Path, text: str, errors: list[str]) -> No
 
     elif suffix == ".xml":
         try:
-            ET.fromstring(text)
+            ET.fromstring(text)  # nosec B314 - local repo XML syntax check only
         except ET.ParseError as exc:
             line_num = exc.position[0] if hasattr(exc, "position") else None
             msg = f"Invalid XML in {rel.as_posix()}: {exc}"
