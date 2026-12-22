@@ -144,7 +144,9 @@ class PlaybookRegistry:
                 return rule
         raise KeyError(f"Unknown playbook rule_id: {rule_id}")
 
-    def update_rule(self, rule_id: str, update: PlaybookRuleUpdate | dict[str, Any]) -> PlaybookRule:
+    def update_rule(
+        self, rule_id: str, update: PlaybookRuleUpdate | dict[str, Any]
+    ) -> PlaybookRule:
         """Validate and apply a partial update to an existing rule."""
         patch = (
             update

@@ -51,7 +51,10 @@ CONFLICT_PATTERNS = [
 ]
 
 SECRET_PATTERNS = [
-    ("Private Key", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----")),
+    (
+        "Private Key",
+        re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----"),
+    ),
     ("GitHub Token", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b")),
     ("GitHub Fine-Grained PAT", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b")),
     ("AWS Access Key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
@@ -80,7 +83,9 @@ def iter_repo_files(root: Path) -> list[Path]:
 def check_env_and_size(file_path: Path, rel: Path, errors: list[str]) -> None:
     name = file_path.name
     if (name == ".env" or name.startswith(".env.")) and name not in ALLOWED_ENV_NAMES:
-        msg = f"Sensitive env file committed: {rel.as_posix()} (use .env.example instead)"
+        msg = (
+            f"Sensitive env file committed: {rel.as_posix()} (use .env.example instead)"
+        )
         emit_error(rel, msg)
         errors.append(msg)
 
