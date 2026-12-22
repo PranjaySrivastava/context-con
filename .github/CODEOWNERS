@@ -36,3 +36,12 @@
 /playbooks/             @yajas360
 /simulator/             @yajas360
 README.md               @yajas360
+
+
+
+
+# ------------------------------------------------------------------------------
+# Shared Folders (API & Frontend)
+# ------------------------------------------------------------------------------
+/api/                   @yajas360 @PranjaySrivastava @gopal45-dev
+/frontend/              @yajas360 @PranjaySrivastava @gopal45-dev

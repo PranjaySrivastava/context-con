@@ -1,0 +1,82 @@
+name: CI Quality & Security Checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-quality-security-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality-and-security:
+    name: Quality & Security Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Ruff and Bandit
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff bandit
+
+      - name: Ruff format check
+        id: ruff
+        run: ruff format --check .
+
+      - name: Bandit security scan
+        id: bandit
+        run: bandit -r . -x ./.git,./.venv -ll
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Check gofmt formatting
+        id: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Unformatted Go files:"
+            echo "$unformatted"
+            exit 1
+          fi
+          echo "All Go files are properly formatted."
+
+      - name: Run Trivy filesystem scan
+        id: trivy
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+
+      - name: Write PR Summary
+        if: always()
+        run: |
+          {
+            echo "## CI Quality & Security Checks Summary"
+            echo ""
+            echo "| Check | Outcome |"
+            echo "| :--- | :--- |"
+            echo "| Ruff Format (\`ruff format --check .\`) | \`${{ steps.ruff.outcome }}\` |"
+            echo "| Bandit (\`bandit -r . -x ./.git,./.venv -ll\`) | \`${{ steps.bandit.outcome }}\` |"
+            echo "| Go Format (\`gofmt -l .\`) | \`${{ steps.gofmt.outcome }}\` |"
+            echo "| Trivy FS Scan (\`aquasecurity/trivy-action@master\`) | \`${{ steps.trivy.outcome }}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
